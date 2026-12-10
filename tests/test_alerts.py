@@ -491,8 +491,12 @@ def test_page_forms_and_menu(sessions, capsys):
     with sessions() as session:
         # Cadastros.
         p = _setup(session)
-        # Um pedido da Márcia.
-        _fact(session, _item(session, "e1"), p["atlas"], p["marcia"], title="Enviar cronograma")
+        # Um pedido da Márcia, com a data de hoje: a página aplica a regra com o relógio
+        # real e só olha os últimos 30 dias (com a data fixa de NOW, o teste quebrava
+        # sozinho 30 dias depois de escrito).
+        mail = _item(session, "e1", when=datetime.now(UTC))
+        # O fato.
+        _fact(session, mail, p["atlas"], p["marcia"], title="Enviar cronograma")
         # Grava.
         session.commit()
     # Página sem regras: aviso.

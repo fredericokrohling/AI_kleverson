@@ -519,6 +519,45 @@ def cmd_apagar_eventos_criados(args: argparse.Namespace) -> None:
             print(f"{company.name}: {summary.describe()}")
 
 
+def cmd_apagar_conta_google(args: argparse.Namespace) -> None:
+    """Levanta (e, com --executar, apaga) tudo o que veio de uma conta Google."""
+    # Levantamento e exclusão.
+    from app.account_cleanup import CleanupError, execute, plan
+
+    # Guarda dos arquivos originais.
+    from app.ingestion.storage import FileStore
+
+    # Pasta dos arquivos (no contêiner do coletor, /dados com permissão de escrita).
+    store = FileStore(get_settings().data_dir)
+    # Uma sessão.
+    with get_sessionmaker()() as session:
+        # Tenta.
+        try:
+            # Sem --executar: só mostra o que seria apagado.
+            if not args.executar:
+                # Levantamento.
+                print(plan(session, store, args.conta, args.escopo).describe())
+                # Como apagar de fato.
+                print(
+                    "\nNada foi apagado. Para apagar, faça o backup e rode de novo com "
+                    f"--executar --confirmo {args.conta}"
+                )
+                # Fim.
+                return
+            # Com --executar: apaga (a confirmação é conferida lá dentro).
+            done = execute(session, store, args.conta, args.escopo, confirm=args.confirmo or "")
+        # Conta errada, escopo errado ou confirmação diferente.
+        except CleanupError as exc:
+            # Mostra o motivo e para.
+            print(f"Erro: {exc}")
+            # Código 1 = terminou com erro.
+            sys.exit(1)
+    # Mostra o que foi apagado.
+    print(done.describe().replace("SERIA APAGADO:", "APAGADO:"))
+    # Próximo passo.
+    print(f"\nPronto. A Empresa {done.company_name} está livre para conectar a conta nova.")
+
+
 # O serviço "coletor": um laço que dispara cada tarefa no seu intervalo.
 def cmd_agendador(_: argparse.Namespace) -> None:
     """Roda sem parar: Gmail, Drive, leitura, classificação, fatos, alertas, briefing,
@@ -708,6 +747,9 @@ COMMANDS = {
     "gerar-briefing": cmd_gerar_briefing,
     # python -m app.cli apagar-eventos-criados [--empresa ID]
     "apagar-eventos-criados": cmd_apagar_eventos_criados,
+    # python -m app.cli apagar-conta-google --conta X [--escopo conta|empresa]
+    #   [--executar --confirmo X]
+    "apagar-conta-google": cmd_apagar_conta_google,
     # python -m app.cli verificar-saude
     "verificar-saude": cmd_verificar_saude,
     # python -m app.cli agendador (o serviço "coletor" do Docker Compose roda este)
@@ -761,6 +803,21 @@ def main(argv: list[str] | None = None) -> int:
         if name == "apagar-eventos-criados":
             # Id da Empresa (em Cadastros); sem ela, todas.
             command.add_argument("--empresa", type=int, help="id da Empresa (sem: todas)")
+        # Opções do apagar-conta-google.
+        if name == "apagar-conta-google":
+            # A conta (obrigatória).
+            command.add_argument("--conta", required=True, help="e-mail da conta Google")
+            # Escopo: só o que veio da conta, ou a Empresa inteira.
+            command.add_argument(
+                "--escopo",
+                choices=["conta", "empresa"],
+                default="conta",
+                help="conta: e-mail, agenda e Drive; empresa: também as transcrições",
+            )
+            # Sem esta opção, nada é apagado.
+            command.add_argument("--executar", action="store_true", help="apaga de verdade")
+            # O e-mail de novo, como confirmação.
+            command.add_argument("--confirmo", help="repita o e-mail da conta para confirmar")
     # Lê o que foi digitado.
     args = parser.parse_args(argv)
     # Executa a função do comando escolhido.
