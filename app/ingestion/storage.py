@@ -94,11 +94,29 @@ class FileStore:
 
     # Lê de volta um arquivo pela chave (usado para extrair o texto de novo).
     def read(self, key: str) -> bytes:
+        # Caminho conferido; devolve o conteúdo.
+        return self._path(key).read_bytes()
+
+    # Caminho de uma chave, conferindo que ele não sai da pasta.
+    def _path(self, key: str) -> Path:
         # A chave vem do banco, mas conferimos mesmo assim: "../" não pode sair da pasta.
         path = (self.root / key).resolve()
         # is_relative_to confere que o caminho final continua dentro da raiz.
         if not path.is_relative_to(self.root.resolve()):
             # Chave suspeita: recusa.
             raise ValueError(f"Chave de arquivo inválida: {key}")
-        # Devolve o conteúdo.
-        return path.read_bytes()
+        # O caminho.
+        return path
+
+    # Tamanho de um arquivo guardado, em bytes (zero se ele não existe mais).
+    def size(self, key: str) -> int:
+        # Caminho conferido.
+        path = self._path(key)
+        # stat().st_size é o tamanho; arquivo ausente conta zero.
+        return path.stat().st_size if path.exists() else 0
+
+    # Apaga um arquivo guardado. Só para arquivos que nenhum item usa mais (quem chama
+    # confere isso: o mesmo arquivo pode servir a vários e-mails).
+    def delete(self, key: str) -> None:
+        # missing_ok=True: se já não existe, não é erro.
+        self._path(key).unlink(missing_ok=True)

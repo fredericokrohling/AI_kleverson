@@ -56,6 +56,7 @@ Siga na ordem:
 20. [Pôr prazos na agenda](docs/setup/20-eventos-na-agenda.md)
 21. [Rascunhos de resposta](docs/setup/21-rascunhos.md)
 22. [Conversar com os dados pelo Claude (MCP)](docs/setup/22-conversa-mcp.md)
+23. [Trocar a conta Google lida pelo assistente](docs/setup/23-trocar-conta-google.md)
 
 ## Desenvolvimento local
 
